@@ -1,20 +1,25 @@
 let
   lib = import <nixpkgs/lib>;
-  forest = map lib.strings.stringToCharacters (
+  forest = map (s: map (t: t == "#") (lib.strings.stringToCharacters s)) (
     builtins.filter (x: x != "") (lib.splitString "\n" (builtins.readFile ./input.txt))
   );
-  r = builtins.length forest;
-  c = builtins.length (builtins.elemAt forest 0);
-  isTree =
-    i: j: i > -1 && j > -1 && i < r && j < c && ((builtins.elemAt (builtins.elemAt forest i) j) == "#");
-  treeIdx = builtins.foldl' (
-    acc: row:
-    acc
-    ++ [
-      (builtins.concatLists (lib.lists.imap0 (i: t: if t == "#" then [ i ] else [ ]) row))
-    ]
-  ) [ ] forest;
-
+  isTree = i: j: treemap.${toString i}.${toString j} or false;
+  treeIdx = builtins.concatLists (
+    map (row: [
+      (builtins.concatLists (lib.lists.imap0 (i: t: if t then [ i ] else [ ]) row))
+    ]) forest
+  );
+  treemap = builtins.listToAttrs (
+    lib.lists.imap0 (r: row: {
+      name = toString r;
+      value = builtins.listToAttrs (
+        lib.lists.imap0 (c: t: {
+          name = toString c;
+          value = t;
+        }) row
+      );
+    }) forest
+  );
   square_checker =
     rowcheck:
     lib.lists.imap0 (
@@ -22,25 +27,35 @@ let
       lib.lists.imap0 (
         rj: rowj:
         if !(rowcheck ri rj) then
-          [ ]
+          0
         else
-          lib.lists.imap0 (
-            i: ti:
-            lib.lists.imap0 (
-              j: tj:
-              ti < tj
-              && (
-                let
-                  dx = tj - ti;
-                  dy = rj - ri;
-                in
-                isTree (rj + dx) (tj - dy) && isTree (ri + dx) (ti - dy)
+          builtins.foldl' (
+            acc: ti:
+            acc
+            + (builtins.foldl' (
+              acc2: tj:
+              acc2
+              + (
+                if
+                  ti < tj
+                  && (
+                    let
+                      dx = tj - ti;
+                      dy = rj - ri;
+                    in
+                    isTree (rj + dx) (tj - dy) && isTree (ri + dx) (ti - dy)
+                  )
+                then
+                  1
+                else
+                  0
               )
-            ) rowj
-          ) rowi
+            ) 0 rowj)
+          ) 0 rowi
       ) treeIdx
     ) treeIdx;
-  count_squares = rowchecker: lib.lists.count (x: x) (lib.lists.flatten (square_checker rowchecker));
+  sum = list: builtins.foldl' (s: n: s + n) 0 list;
+  count_squares = rowchecker: sum (map sum (square_checker rowchecker));
 in
 {
   part1 = count_squares (ri: rj: ri == rj);
