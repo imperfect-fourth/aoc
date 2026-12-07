@@ -3,8 +3,9 @@ let
   ops = map lib.strings.stringToCharacters (
     lib.splitString " " (lib.trim (builtins.readFile ./input.txt))
   );
+
   oct = n: lib.toInt (lib.concatMapStrings toString (lib.toBaseDigits 8 n));
-  convert = f: t: (n: lib.toInt (lib.replaceString f t (lib.toString n)));
+  replace = f: t: (n: lib.toInt (lib.replaceString f t (lib.toString n)));
   opToFn =
     op:
     let
@@ -19,17 +20,19 @@ let
     else if e == "b" then
       (n: n / 10)
     else if builtins.length op > 3 then
-      convert e (lib.lists.elemAt op 4)
+      replace e (lib.lists.elemAt op 4)
     else
       (n: n * 10 + (lib.toInt e));
+
+  opFns = map opToFn ops;
+
   generate =
-    opFns: depth:
+    depth:
     builtins.genericClosure {
       startSet = [
         {
           key = 0;
           depth = 0;
-          orig = 0;
         }
       ];
       operator =
@@ -48,13 +51,11 @@ let
               {
                 key = f item.key;
                 depth = item.depth + 1;
-                orig = item.key;
               }
           ) opFns);
     };
 in
-
 {
-  part1 = builtins.foldl' (sum: item: sum + item.key) 0 (generate (map opToFn ops) 3);
-  part2 = builtins.foldl' (sum: item: sum + item.key) 0 (generate (map opToFn ops) (-1));
+  part1 = builtins.foldl' (sum: item: sum + item.key) 0 (generate 3);
+  part2 = builtins.foldl' (sum: item: sum + item.key) 0 (generate (-1));
 }
